@@ -20,13 +20,35 @@
   body{
     background:var(--bg); color:var(--fg);
     font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
-    min-height:100vh; padding:0 16px calc(32px + env(safe-area-inset-bottom));
+    min-height:100vh;
   }
-  header{padding:28px 0 8px; max-width:720px; margin:0 auto}
-  h1{font-size:22px; font-weight:700; letter-spacing:.3px}
-  h1 .dot{color:var(--accent)}
-  .sub{color:var(--muted); font-size:13px; margin-top:6px; line-height:1.45}
-  .wrap{max-width:720px; margin:0 auto}
+  #topbar{
+    position:sticky; top:0; z-index:20; background:var(--bg);
+    display:flex; align-items:center; justify-content:space-between;
+    padding:calc(6px + env(safe-area-inset-top)) 8px 6px;
+    border-bottom:1px solid var(--line);
+  }
+  #topbar h1{font-size:15px; font-weight:700; letter-spacing:5px}
+  #huebar{
+    position:relative; flex:1; height:34px; margin:0 8px; border-radius:9px;
+    overflow:hidden; cursor:ew-resize; touch-action:none;
+    display:flex; align-items:center; justify-content:center;
+    background:linear-gradient(90deg, hsl(0 85% 55%), hsl(45 90% 52%), hsl(70 85% 45%), hsl(140 70% 42%), hsl(190 70% 45%), hsl(250 75% 62%), hsl(300 75% 55%), hsl(340 85% 58%), hsl(360 85% 55%));
+  }
+  #hueLabel{font-size:13px; font-weight:800; letter-spacing:4px; color:#fff; text-shadow:0 1px 4px rgba(0,0,0,.75); pointer-events:none; user-select:none}
+  #hueMarker{position:absolute; top:0; bottom:0; width:3px; margin-left:-1px; background:#fff; box-shadow:0 0 5px rgba(0,0,0,.9); display:none; pointer-events:none}
+  .tb-side{display:flex; gap:4px; align-items:center}
+  .tbtn{
+    width:34px; height:34px; border-radius:9px; cursor:pointer;
+    border:1px solid var(--line); background:var(--card); color:var(--fg);
+    font-size:17px; line-height:1; display:flex; align-items:center; justify-content:center;
+  }
+  .tbtn:active{transform:scale(.94)}
+  .tbtn:disabled{opacity:.4}
+  #panel{display:none; padding:10px 12px 4px; border-bottom:1px solid var(--line)}
+  #panel.open{display:block}
+  .sub{color:var(--muted); font-size:13px; margin-top:14px; line-height:1.45}
+  .wrap{max-width:720px; margin:0 auto; padding:0 16px}
   .btn{
     display:block; width:100%; border:0; border-radius:14px; cursor:pointer;
     font-size:17px; font-weight:700; padding:18px; text-align:center;
@@ -40,10 +62,7 @@
   .progress .bar{height:6px; background:var(--card); border-radius:99px; overflow:hidden}
   .progress .fill{height:100%; background:var(--accent); width:0%; transition:width .15s}
   .progress .txt{color:var(--muted); font-size:13px; margin-top:8px; text-align:center}
-  #filters{
-    position:sticky; top:0; z-index:10; background:var(--bg);
-    display:none; flex-wrap:wrap; gap:8px; padding:14px 0 12px; margin-top:6px;
-  }
+  #filters{display:none; flex-wrap:wrap; gap:8px; padding:2px 0 8px}
   .chip{
     border:1px solid var(--line); background:var(--card); color:var(--fg);
     border-radius:99px; padding:8px 13px; font-size:13px; font-weight:600; cursor:pointer;
@@ -54,59 +73,62 @@
   .chip .n{color:var(--muted); font-weight:500}
   .chip.active .n{color:var(--accent)}
   #stats{display:none; color:var(--muted); font-size:13px; margin:4px 0 2px}
-  #grid{display:block; margin-top:10px}
-  .group h2{
-    font-size:14px; font-weight:700; text-transform:capitalize;
-    margin:18px 0 10px; display:flex; align-items:center; gap:8px; color:var(--fg);
-  }
-  .group h2 .sw{width:13px; height:13px; border-radius:50%; border:1px solid rgba(255,255,255,.25)}
-  .group h2 .c{color:var(--muted); font-weight:500; font-size:12px}
-  .thumbs{display:grid; grid-template-columns:repeat(var(--cols,3),1fr); gap:4px}
-  .thumbs img{width:100%; aspect-ratio:1; object-fit:cover; border-radius:8px; display:block; background:var(--card); cursor:pointer}
-  #zoombar{display:none; align-items:center; gap:12px; margin-top:14px; color:var(--muted); font-size:13px}
-  #zoombar input{flex:1; accent-color:var(--accent)}
+  #grid{display:block}
+  .thumbs{display:grid; grid-template-columns:repeat(var(--cols,4),1fr); gap:2px}
+  .thumbs img{width:100%; aspect-ratio:1; object-fit:cover; display:block; background:var(--card); cursor:pointer}
   #viewer{
     display:none; position:fixed; inset:0; z-index:50; background:rgba(0,0,0,.96);
     align-items:center; justify-content:center; cursor:zoom-out;
   }
   #viewer img{max-width:100%; max-height:100%; object-fit:contain}
-  #dl{display:none; margin-top:26px}
-  footer{margin-top:34px; text-align:center; color:var(--muted); font-size:12px}
+  #dl{display:none; margin-top:12px}
+  #dl .btn{margin-top:8px}
+  footer{margin:26px 0; text-align:center; color:var(--muted); font-size:12px}
   footer b{color:var(--accent); font-weight:700}
   .hidden-input{display:none}
 </style>
 </head>
 <body>
-<header>
-  <h1>Tri couleur<span class="dot">.</span></h1>
-  <p class="sub">Trier des photos par couleur dominante. Oui, ça existe déjà (la recherche par couleur de Google Photos, par exemple) — mais ici c'est ta version privée, sur mesure.</p>
-</header>
+<div id="topbar">
+  <div class="tb-side">
+    <button class="tbtn" id="menuBtn" title="Filtres et exports">&#9776;</button>
+    <button class="tbtn" id="zoomOutBtn" title="Zoom arri&egrave;re">&minus;</button>
+    <button class="tbtn" id="zoomInBtn" title="Zoom avant">+</button>
+  </div>
+  <div id="huebar"><span id="hueLabel">COULEUR</span><div id="hueMarker"></div></div>
+  <div class="tb-side">
+    <button class="tbtn" id="reloadBtn" title="Recharger">&#10227;</button>
+  </div>
+</div>
 
-<div class="wrap">
+<div id="panel">
+  <div id="filters"></div>
+  <div id="stats"></div>
+  <div id="dl">
+    <button class="btn secondary" id="csvBtn">Télécharger la liste (CSV)</button>
+    <button class="btn secondary" id="zipBtn">Télécharger le ZIP par couleur</button>
+  </div>
+</div>
+
+<div class="wrap" id="intro">
+  <p class="sub">Trier des photos par couleur dominante. Oui, ça existe déjà (la recherche par couleur de Google Photos, par exemple) — mais ici c'est ta version privée, sur mesure.</p>
   <button class="btn" id="pickBtn">Choisir mes photos</button>
   <button class="btn secondary" id="pickDirBtn">Choisir un dossier</button>
   <input type="file" id="fileInput" class="hidden-input" accept="image/*" multiple>
   <input type="file" id="dirInput" class="hidden-input" accept="image/*" multiple webkitdirectory>
   <p class="privacy">100 % privé : tes photos ne quittent jamais ton appareil. Aucun envoi en ligne.</p>
+</div>
 
+<div class="wrap">
   <div class="progress" id="progress">
     <div class="bar"><div class="fill" id="fill"></div></div>
     <div class="txt" id="progressTxt">Analyse…</div>
   </div>
-
-  <div id="filters"></div>
-  <div id="stats"></div>
-  <div id="zoombar"><span>Zoom</span><input type="range" id="zoom" min="2" max="8" value="3" step="1"></div>
-  <div id="grid"></div>
-  <div id="viewer"><img id="viewerImg" alt=""></div>
-
-  <div id="dl">
-    <button class="btn secondary" id="csvBtn">Télécharger la liste (CSV)</button>
-    <button class="btn secondary" id="zipBtn">Télécharger le ZIP par couleur</button>
-  </div>
-
-  <footer>par <b>ZZzzz</b> — aucune photo n'est envoyée en ligne</footer>
 </div>
+
+<div id="grid"></div>
+<div id="viewer"><img id="viewerImg" alt=""></div>
+<footer>par <b>ZZzzz</b> — aucune photo n'est envoyée en ligne</footer>
 
 <script>
 "use strict";
@@ -166,19 +188,19 @@ function classifyImage(imgData){
   if(total===0) return {color:"gris", sortKey:0.5};
   let best="gris", bestN=-1;
   for(const c of ORDER){ if(counts[c]>bestN){bestN=counts[c]; best=c;} }
-  let sortKey;
+  let sortKey, hue=null;
   if(best==="noir"||best==="blanc"||best==="gris"){
     sortKey = valSum[best]/counts[best]; // clarté
   }else{
-    let hue=Math.atan2(hueSumY[best],hueSumX[best])*180/Math.PI;
+    hue=Math.atan2(hueSumY[best],hueSumX[best])*180/Math.PI;
     if(hue<0) hue+=360;
     sortKey = hue/360;
   }
-  return {color:best, sortKey};
+  return {color:best, sortKey, hue};
 }
 
 /* ---------- Analyse ---------- */
-const results = []; // {name, file, color, sortKey, url}
+const results = []; // {name, file, color, sortKey, hue, url, _img}
 let analyzing=false;
 
 const $ = id=>document.getElementById(id);
@@ -225,7 +247,7 @@ async function startAnalysis(files){
   $("stats").style.display="none";
   $("dl").style.display="none";
   $("progress").style.display="block";
-  $("pickBtn").disabled=true; $("pickDirBtn").disabled=true;
+  $("pickBtn").disabled=true; $("pickDirBtn").disabled=true; $("reloadBtn").disabled=true;
 
   let done=0, skipped=0;
   const update=()=>{
@@ -252,8 +274,8 @@ async function startAnalysis(files){
 
   analyzing=false;
   $("progress").style.display="none";
-  $("pickBtn").disabled=false; $("pickDirBtn").disabled=false;
-  $("pickBtn").textContent=IS_NATIVE ? "Recharger la galerie" : "Recommencer avec d'autres photos";
+  $("intro").style.display="none";
+  $("pickBtn").disabled=false; $("pickDirBtn").disabled=false; $("reloadBtn").disabled=false;
   fileInput.value=""; dirInput.value="";
   renderAll(skipped);
 }
@@ -287,48 +309,85 @@ function renderAll(skipped){
 
   const grid=$("grid");
   grid.innerHTML="";
-  const groups = activeFilter==="toutes" ? ORDER : [activeFilter];
-  for(const c of groups){
-    const items=results.filter(r=>r.color===c).sort((a,b)=>a.sortKey-b.sortKey);
-    if(!items.length) continue;
-    const g=document.createElement("div"); g.className="group";
-    const h=document.createElement("h2");
-    const s=document.createElement("span"); s.className="sw"; s.style.background=SWATCH[c]; h.appendChild(s);
-    h.appendChild(document.createTextNode(c));
-    const cn=document.createElement("span"); cn.className="c"; cn.textContent=items.length; h.appendChild(cn);
-    g.appendChild(h);
-    const t=document.createElement("div"); t.className="thumbs";
-    for(const r of items){
+  gridThumb=document.createElement("div");
+  gridThumb.className="thumbs";
+  grid.appendChild(gridThumb);
+  applyOrder();
+  $("dl").style.display="block";
+}
+
+/* Tri : ordre classique par groupes, ou ancré sur la teinte choisie */
+let anchorHue=null;
+let gridThumb=null;
+
+function cmpDefault(a,b){
+  return ORDER.indexOf(a.color)-ORDER.indexOf(b.color)||a.sortKey-b.sortKey;
+}
+function cmpAnchored(a,b){
+  if(a.hue==null&&b.hue==null) return cmpDefault(a,b);
+  if(a.hue==null) return 1;
+  if(b.hue==null) return -1;
+  return ((a.hue-anchorHue+360)%360)-((b.hue-anchorHue+360)%360);
+}
+function applyOrder(){
+  if(!gridThumb) return;
+  const items=(activeFilter==="toutes"?results:results.filter(r=>r.color===activeFilter)).slice();
+  items.sort(anchorHue==null?cmpDefault:cmpAnchored);
+  const frag=document.createDocumentFragment();
+  for(const r of items){
+    if(!r._img){
       const img=document.createElement("img");
       img.src=r.url; img.alt=r.name; img.loading="lazy";
       img.addEventListener("click",()=>{
         $("viewerImg").src=r.url;
         $("viewer").style.display="flex";
       });
-      t.appendChild(img);
+      r._img=img;
     }
-    g.appendChild(t);
-    grid.appendChild(g);
+    frag.appendChild(r._img);
   }
-  $("dl").style.display="block";
-  $("zoombar").style.display="flex";
+  gridThumb.appendChild(frag);
 }
 
-/* ---------- Zoom (curseur + pincer) et visionneuse ---------- */
+/* ---------- Bandeau teinte glissante ---------- */
+(function(){
+  const bar=$("huebar"), marker=$("hueMarker");
+  let dragging=false, rafPending=false;
+  function apply(e){
+    const rect=bar.getBoundingClientRect();
+    const x=Math.min(Math.max(e.clientX-rect.left,0),rect.width);
+    anchorHue=x/rect.width*360;
+    marker.style.display="block";
+    marker.style.left=(anchorHue/360*100)+"%";
+    if(!rafPending){
+      rafPending=true;
+      requestAnimationFrame(()=>{ rafPending=false; if(results.length) applyOrder(); });
+    }
+  }
+  bar.addEventListener("pointerdown",e=>{ dragging=true; bar.setPointerCapture(e.pointerId); apply(e); });
+  bar.addEventListener("pointermove",e=>{ if(dragging) apply(e); });
+  bar.addEventListener("pointerup",()=>{ dragging=false; });
+  bar.addEventListener("pointercancel",()=>{ dragging=false; });
+})();
+
+/* ---------- Zoom (boutons + pincer) et visionneuse ---------- */
+let cols=4;
 function setCols(n){
-  n=Math.max(2,Math.min(8,Math.round(n)));
-  document.documentElement.style.setProperty("--cols",n);
-  $("zoom").value=n;
+  cols=Math.max(2,Math.min(8,Math.round(n)));
+  document.documentElement.style.setProperty("--cols",cols);
 }
-$("zoom").addEventListener("input",e=>setCols(+e.target.value));
+$("zoomInBtn").addEventListener("click",()=>setCols(cols-1));
+$("zoomOutBtn").addEventListener("click",()=>setCols(cols+1));
+$("menuBtn").addEventListener("click",()=>{ $("panel").classList.toggle("open"); });
+$("reloadBtn").addEventListener("click",()=>{ if(IS_NATIVE) loadGallery(); else fileInput.click(); });
 $("viewer").addEventListener("click",()=>{ $("viewer").style.display="none"; $("viewerImg").src=""; });
 (function(){
   const grid=$("grid");
-  let startDist=0, startCols=3;
+  let startDist=0, startCols=4;
   grid.addEventListener("touchstart",e=>{
     if(e.touches.length===2){
       startDist=Math.hypot(e.touches[0].clientX-e.touches[1].clientX, e.touches[0].clientY-e.touches[1].clientY);
-      startCols=+$("zoom").value;
+      startCols=cols;
     }
   },{passive:true});
   grid.addEventListener("touchmove",e=>{
@@ -423,7 +482,7 @@ async function loadGallery(){
   if(!Media){ alert("Le module galerie n'est pas disponible dans cette appli."); return; }
   $("progress").style.display="block";
   $("progressTxt").textContent="Lecture de la galerie…";
-  $("pickBtn").disabled=true;
+  $("reloadBtn").disabled=true;
   try{
     const resp = await Media.getMedias({
       quantity: 20000, types: "photos",
@@ -432,7 +491,7 @@ async function loadGallery(){
     const medias = (resp && resp.medias) || [];
     if(!medias.length){
       $("progressTxt").textContent="Aucune photo trouvée dans la galerie.";
-      $("pickBtn").disabled=false;
+      $("reloadBtn").disabled=false;
       return;
     }
     const files=[];
@@ -452,13 +511,12 @@ async function loadGallery(){
     $("progressTxt").textContent = /denied|permission/i.test(msg)
       ? "Accès aux photos refusé. Autorise-le dans les réglages Android, puis touche Recharger la galerie."
       : "Impossible de lire la galerie ("+msg+").";
-    $("pickBtn").disabled=false;
+    $("reloadBtn").disabled=false;
   }
 }
 
 if(IS_NATIVE){
-  $("pickBtn").textContent="Recharger la galerie";
-  $("pickDirBtn").style.display="none";
+  $("intro").style.display="none";
   loadGallery();
 }
 
