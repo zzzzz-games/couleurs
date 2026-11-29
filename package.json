@@ -1,0 +1,13 @@
+{
+  "name": "couleurs",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Tri de photos par couleur - 100 % local",
+  "dependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/core": "^6.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.0"
+  }
+}
