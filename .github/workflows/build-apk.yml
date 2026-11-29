@@ -1,12 +1,6 @@
 name: Build APK
 
 on:
-  push:
-    paths:
-      - 'www/**'
-      - 'package.json'
-      - 'capacitor.config.json'
-      - '.github/workflows/build-apk.yml'
   workflow_dispatch:
 
 permissions:
@@ -59,7 +53,7 @@ jobs:
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.1.${{ github.run_number }}
-          name: Couleurs v1.1.${{ github.run_number }}
-          body: APK de l'appli Couleurs — tri automatique de la galerie par couleur, 100 % local, aucune donnée envoyée. Pour l'installer, autoriser les sources inconnues sur Android.
+          tag_name: v1.2.${{ github.run_number }}
+          name: Couleurs v1.2.${{ github.run_number }}
+          body: APK de l'appli Couleurs — tri par couleur avec bandeau de teinte glissante, 100 % local, aucune donnée envoyée. Pour l'installer, autoriser les sources inconnues sur Android.
           files: couleurs.apk
