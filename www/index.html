@@ -61,9 +61,15 @@
   }
   .group h2 .sw{width:13px; height:13px; border-radius:50%; border:1px solid rgba(255,255,255,.25)}
   .group h2 .c{color:var(--muted); font-weight:500; font-size:12px}
-  .thumbs{display:grid; grid-template-columns:repeat(3,1fr); gap:4px}
-  @media(min-width:560px){.thumbs{grid-template-columns:repeat(4,1fr)}}
-  .thumbs img{width:100%; aspect-ratio:1; object-fit:cover; border-radius:8px; display:block; background:var(--card)}
+  .thumbs{display:grid; grid-template-columns:repeat(var(--cols,3),1fr); gap:4px}
+  .thumbs img{width:100%; aspect-ratio:1; object-fit:cover; border-radius:8px; display:block; background:var(--card); cursor:pointer}
+  #zoombar{display:none; align-items:center; gap:12px; margin-top:14px; color:var(--muted); font-size:13px}
+  #zoombar input{flex:1; accent-color:var(--accent)}
+  #viewer{
+    display:none; position:fixed; inset:0; z-index:50; background:rgba(0,0,0,.96);
+    align-items:center; justify-content:center; cursor:zoom-out;
+  }
+  #viewer img{max-width:100%; max-height:100%; object-fit:contain}
   #dl{display:none; margin-top:26px}
   footer{margin-top:34px; text-align:center; color:var(--muted); font-size:12px}
   footer b{color:var(--accent); font-weight:700}
@@ -90,7 +96,9 @@
 
   <div id="filters"></div>
   <div id="stats"></div>
+  <div id="zoombar"><span>Zoom</span><input type="range" id="zoom" min="2" max="8" value="3" step="1"></div>
   <div id="grid"></div>
+  <div id="viewer"><img id="viewerImg" alt=""></div>
 
   <div id="dl">
     <button class="btn secondary" id="csvBtn">Télécharger la liste (CSV)</button>
@@ -176,7 +184,7 @@ let analyzing=false;
 const $ = id=>document.getElementById(id);
 const fileInput=$("fileInput"), dirInput=$("dirInput");
 
-$("pickBtn").addEventListener("click",()=>fileInput.click());
+$("pickBtn").addEventListener("click",()=>{ if(IS_NATIVE) loadGallery(); else fileInput.click(); });
 $("pickDirBtn").addEventListener("click",()=>dirInput.click());
 fileInput.addEventListener("change",e=>startAnalysis([...e.target.files]));
 dirInput.addEventListener("change",e=>startAnalysis([...e.target.files]));
@@ -245,7 +253,7 @@ async function startAnalysis(files){
   analyzing=false;
   $("progress").style.display="none";
   $("pickBtn").disabled=false; $("pickDirBtn").disabled=false;
-  $("pickBtn").textContent="Recommencer avec d'autres photos";
+  $("pickBtn").textContent=IS_NATIVE ? "Recharger la galerie" : "Recommencer avec d'autres photos";
   fileInput.value=""; dirInput.value="";
   renderAll(skipped);
 }
@@ -293,13 +301,44 @@ function renderAll(skipped){
     for(const r of items){
       const img=document.createElement("img");
       img.src=r.url; img.alt=r.name; img.loading="lazy";
+      img.addEventListener("click",()=>{
+        $("viewerImg").src=r.url;
+        $("viewer").style.display="flex";
+      });
       t.appendChild(img);
     }
     g.appendChild(t);
     grid.appendChild(g);
   }
   $("dl").style.display="block";
+  $("zoombar").style.display="flex";
 }
+
+/* ---------- Zoom (curseur + pincer) et visionneuse ---------- */
+function setCols(n){
+  n=Math.max(2,Math.min(8,Math.round(n)));
+  document.documentElement.style.setProperty("--cols",n);
+  $("zoom").value=n;
+}
+$("zoom").addEventListener("input",e=>setCols(+e.target.value));
+$("viewer").addEventListener("click",()=>{ $("viewer").style.display="none"; $("viewerImg").src=""; });
+(function(){
+  const grid=$("grid");
+  let startDist=0, startCols=3;
+  grid.addEventListener("touchstart",e=>{
+    if(e.touches.length===2){
+      startDist=Math.hypot(e.touches[0].clientX-e.touches[1].clientX, e.touches[0].clientY-e.touches[1].clientY);
+      startCols=+$("zoom").value;
+    }
+  },{passive:true});
+  grid.addEventListener("touchmove",e=>{
+    if(e.touches.length===2 && startDist>0){
+      const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX, e.touches[0].clientY-e.touches[1].clientY);
+      setCols(startCols*startDist/d);
+      e.preventDefault();
+    }
+  },{passive:false});
+})();
 
 /* ---------- Exports ---------- */
 function csvText(){
@@ -375,6 +414,53 @@ $("zipBtn").addEventListener("click",async ()=>{
   }
   btn.disabled=false; btn.textContent="Télécharger le ZIP par couleur";
 });
+
+/* ---------- Mode natif (APK) : lecture directe de la galerie ---------- */
+const IS_NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+
+async function loadGallery(){
+  const Media = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Media;
+  if(!Media){ alert("Le module galerie n'est pas disponible dans cette appli."); return; }
+  $("progress").style.display="block";
+  $("progressTxt").textContent="Lecture de la galerie…";
+  $("pickBtn").disabled=true;
+  try{
+    const resp = await Media.getMedias({
+      quantity: 20000, types: "photos",
+      thumbnailWidth: 320, thumbnailHeight: 320, thumbnailQuality: 72
+    });
+    const medias = (resp && resp.medias) || [];
+    if(!medias.length){
+      $("progressTxt").textContent="Aucune photo trouvée dans la galerie.";
+      $("pickBtn").disabled=false;
+      return;
+    }
+    const files=[];
+    let i=0;
+    for(const m of medias){
+      if(!m.data) continue;
+      const bytes=Uint8Array.from(atob(m.data), c=>c.charCodeAt(0));
+      files.push(new File([bytes], "photo-"+(m.creationDate||(++i))+".jpg", {type:"image/jpeg"}));
+      if(files.length%50===0){
+        $("progressTxt").textContent="Préparation… "+files.length+"/"+medias.length;
+        await new Promise(r=>setTimeout(r,0));
+      }
+    }
+    await startAnalysis(files);
+  }catch(e){
+    const msg=(e && (e.code||e.message||""))+"";
+    $("progressTxt").textContent = /denied|permission/i.test(msg)
+      ? "Accès aux photos refusé. Autorise-le dans les réglages Android, puis touche Recharger la galerie."
+      : "Impossible de lire la galerie ("+msg+").";
+    $("pickBtn").disabled=false;
+  }
+}
+
+if(IS_NATIVE){
+  $("pickBtn").textContent="Recharger la galerie";
+  $("pickDirBtn").style.display="none";
+  loadGallery();
+}
 
 /* ---------- PWA ---------- */
 if("serviceWorker" in navigator){
