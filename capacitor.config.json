@@ -2,5 +2,10 @@
   "appId": "com.zzzzz.couleurs",
   "appName": "Couleurs",
   "webDir": "www",
-  "backgroundColor": "#000000"
+  "backgroundColor": "#000000",
+  "plugins": {
+    "Media": {
+      "androidGalleryMode": true
+    }
+  }
 }
