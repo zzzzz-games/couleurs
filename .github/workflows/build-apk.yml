@@ -1,12 +1,6 @@
 name: Build APK
 
 on:
-  push:
-    paths:
-      - 'www/**'
-      - 'package.json'
-      - 'capacitor.config.json'
-      - '.github/workflows/build-apk.yml'
   workflow_dispatch:
 
 permissions:
@@ -33,6 +27,20 @@ jobs:
 
       - run: npx cap sync
 
+      - name: Add gallery permissions to AndroidManifest
+        run: |
+          python3 - <<'PY'
+          p = "android/app/src/main/AndroidManifest.xml"
+          s = open(p).read()
+          perms = ('    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\n'
+                   '    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />\n'
+                   '    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />\n')
+          if "READ_MEDIA_IMAGES" not in s:
+              s = s.replace("<application", perms + "    <application", 1)
+          open(p, "w").write(s)
+          print(open(p).read()[:800])
+          PY
+
       - name: Build APK
         run: |
           cd android
@@ -45,7 +53,7 @@ jobs:
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.${{ github.run_number }}
-          name: Couleurs v1.0.${{ github.run_number }}
-          body: APK de l'appli Couleurs — tri de photos par couleur, 100 % local, aucune donnée envoyée. Pour l'installer, autoriser les sources inconnues sur Android.
+          tag_name: v1.1.${{ github.run_number }}
+          name: Couleurs v1.1.${{ github.run_number }}
+          body: APK de l'appli Couleurs — tri automatique de la galerie par couleur, 100 % local, aucune donnée envoyée. Pour l'installer, autoriser les sources inconnues sur Android.
           files: couleurs.apk
