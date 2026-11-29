@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Couleurs — tri de photos</title>
+<meta name="description" content="Trie tes photos par couleur dominante. 100 % privé : tout se passe dans ton navigateur.">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<style>
+  :root{
+    --bg:#000; --fg:#fff; --muted:#9a9a9a; --accent:#22c55e; --card:#141414; --line:#262626;
+  }
+  *{box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent}
+  html{background:var(--bg)}
+  body{
+    background:var(--bg); color:var(--fg);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    min-height:100vh; padding:0 16px calc(32px + env(safe-area-inset-bottom));
+  }
+  header{padding:28px 0 8px; max-width:720px; margin:0 auto}
+  h1{font-size:22px; font-weight:700; letter-spacing:.3px}
+  h1 .dot{color:var(--accent)}
+  .sub{color:var(--muted); font-size:13px; margin-top:6px; line-height:1.45}
+  .wrap{max-width:720px; margin:0 auto}
+  .btn{
+    display:block; width:100%; border:0; border-radius:14px; cursor:pointer;
+    font-size:17px; font-weight:700; padding:18px; text-align:center;
+    background:var(--accent); color:#000; margin-top:18px;
+  }
+  .btn:active{transform:scale(.985)}
+  .btn.secondary{background:var(--card); color:var(--fg); border:1px solid var(--line); font-weight:600; font-size:15px; padding:14px}
+  .btn:disabled{opacity:.45; cursor:default}
+  .privacy{color:var(--muted); font-size:12px; text-align:center; margin-top:12px}
+  .progress{margin-top:18px; display:none}
+  .progress .bar{height:6px; background:var(--card); border-radius:99px; overflow:hidden}
+  .progress .fill{height:100%; background:var(--accent); width:0%; transition:width .15s}
+  .progress .txt{color:var(--muted); font-size:13px; margin-top:8px; text-align:center}
+  #filters{
+    position:sticky; top:0; z-index:10; background:var(--bg);
+    display:none; flex-wrap:wrap; gap:8px; padding:14px 0 12px; margin-top:6px;
+  }
+  .chip{
+    border:1px solid var(--line); background:var(--card); color:var(--fg);
+    border-radius:99px; padding:8px 13px; font-size:13px; font-weight:600; cursor:pointer;
+    display:flex; align-items:center; gap:7px;
+  }
+  .chip .sw{width:11px; height:11px; border-radius:50%; border:1px solid rgba(255,255,255,.25)}
+  .chip.active{border-color:var(--accent); color:var(--accent)}
+  .chip .n{color:var(--muted); font-weight:500}
+  .chip.active .n{color:var(--accent)}
+  #stats{display:none; color:var(--muted); font-size:13px; margin:4px 0 2px}
+  #grid{display:block; margin-top:10px}
+  .group h2{
+    font-size:14px; font-weight:700; text-transform:capitalize;
+    margin:18px 0 10px; display:flex; align-items:center; gap:8px; color:var(--fg);
+  }
+  .group h2 .sw{width:13px; height:13px; border-radius:50%; border:1px solid rgba(255,255,255,.25)}
+  .group h2 .c{color:var(--muted); font-weight:500; font-size:12px}
+  .thumbs{display:grid; grid-template-columns:repeat(3,1fr); gap:4px}
+  @media(min-width:560px){.thumbs{grid-template-columns:repeat(4,1fr)}}
+  .thumbs img{width:100%; aspect-ratio:1; object-fit:cover; border-radius:8px; display:block; background:var(--card)}
+  #dl{display:none; margin-top:26px}
+  footer{margin-top:34px; text-align:center; color:var(--muted); font-size:12px}
+  footer b{color:var(--accent); font-weight:700}
+  .hidden-input{display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>Tri couleur<span class="dot">.</span></h1>
+  <p class="sub">Trier des photos par couleur dominante. Oui, ça existe déjà (la recherche par couleur de Google Photos, par exemple) — mais ici c'est ta version privée, sur mesure.</p>
+</header>
+
+<div class="wrap">
+  <button class="btn" id="pickBtn">Choisir mes photos</button>
+  <button class="btn secondary" id="pickDirBtn">Choisir un dossier</button>
+  <input type="file" id="fileInput" class="hidden-input" accept="image/*" multiple>
+  <input type="file" id="dirInput" class="hidden-input" accept="image/*" multiple webkitdirectory>
+  <p class="privacy">100 % privé : tes photos ne quittent jamais ton appareil. Aucun envoi en ligne.</p>
+
+  <div class="progress" id="progress">
+    <div class="bar"><div class="fill" id="fill"></div></div>
+    <div class="txt" id="progressTxt">Analyse…</div>
+  </div>
+
+  <div id="filters"></div>
+  <div id="stats"></div>
+  <div id="grid"></div>
+
+  <div id="dl">
+    <button class="btn secondary" id="csvBtn">Télécharger la liste (CSV)</button>
+    <button class="btn secondary" id="zipBtn">Télécharger le ZIP par couleur</button>
+  </div>
+
+  <footer>par <b>ZZzzz</b> — aucune photo n'est envoyée en ligne</footer>
+</div>
+
+<script>
+"use strict";
+
+/* ---------- Couleurs ---------- */
+const ORDER = ["rouge","orange","jaune","vert","bleu","violet","rose","marron","noir","blanc","gris"];
+const SWATCH = {
+  rouge:"#e11d48", orange:"#f97316", jaune:"#facc15", vert:"#22c55e", bleu:"#3b82f6",
+  violet:"#8b5cf6", rose:"#ec4899", marron:"#92400e", noir:"#111", blanc:"#f5f5f5", gris:"#9ca3af"
+};
+
+function rgb2hsv(r,g,b){
+  r/=255; g/=255; b/=255;
+  const mx=Math.max(r,g,b), mn=Math.min(r,g,b), d=mx-mn;
+  let h=0;
+  if(d!==0){
+    if(mx===r) h=((g-b)/d)%6;
+    else if(mx===g) h=(b-r)/d+2;
+    else h=(r-g)/d+4;
+    h*=60; if(h<0) h+=360;
+  }
+  const s = mx===0 ? 0 : d/mx;
+  return [h,s,mx];
+}
+
+function classifyPixel(h,s,v){
+  if(v<=0.16) return "noir";
+  if(v<0.35 && s<0.45) return "gris";
+  if(s<=0.20) return v>=0.82 ? "blanc" : "gris";
+  if(v>=0.96 && s<=0.18) return "blanc";
+  if(h>=15 && h<45 && (v<0.6 || s<0.45)) return "marron";
+  if(h>=345) return s<0.5 ? "rose" : "rouge";
+  if(h<12) return "rouge";
+  if(h<40) return "orange";
+  if(h<63) return "jaune";
+  if(h<165) return "vert";
+  if(h<255) return "bleu";
+  if(h<310) return "violet";
+  return "rose";
+}
+
+function classifyImage(imgData){
+  const d = imgData.data;
+  const counts = {}; ORDER.forEach(c=>counts[c]=0);
+  let hueSumX={}, hueSumY={}, valSum={}, satSum={};
+  ORDER.forEach(c=>{hueSumX[c]=0;hueSumY[c]=0;valSum[c]=0;satSum[c]=0;});
+  let total=0;
+  for(let i=0;i<d.length;i+=4){
+    if(d[i+3]<128) continue;
+    const [h,s,v]=rgb2hsv(d[i],d[i+1],d[i+2]);
+    const c=classifyPixel(h,s,v);
+    counts[c]++; total++;
+    const rad=h*Math.PI/180;
+    hueSumX[c]+=Math.cos(rad)*s; hueSumY[c]+=Math.sin(rad)*s;
+    valSum[c]+=v; satSum[c]+=s;
+  }
+  if(total===0) return {color:"gris", sortKey:0.5};
+  let best="gris", bestN=-1;
+  for(const c of ORDER){ if(counts[c]>bestN){bestN=counts[c]; best=c;} }
+  let sortKey;
+  if(best==="noir"||best==="blanc"||best==="gris"){
+    sortKey = valSum[best]/counts[best]; // clarté
+  }else{
+    let hue=Math.atan2(hueSumY[best],hueSumX[best])*180/Math.PI;
+    if(hue<0) hue+=360;
+    sortKey = hue/360;
+  }
+  return {color:best, sortKey};
+}
+
+/* ---------- Analyse ---------- */
+const results = []; // {name, file, color, sortKey, url}
+let analyzing=false;
+
+const $ = id=>document.getElementById(id);
+const fileInput=$("fileInput"), dirInput=$("dirInput");
+
+$("pickBtn").addEventListener("click",()=>fileInput.click());
+$("pickDirBtn").addEventListener("click",()=>dirInput.click());
+fileInput.addEventListener("change",e=>startAnalysis([...e.target.files]));
+dirInput.addEventListener("change",e=>startAnalysis([...e.target.files]));
+
+async function decodeToCanvas(file,size){
+  let bmp;
+  try{
+    bmp = await createImageBitmap(file);
+  }catch(e){
+    bmp = await new Promise((res,rej)=>{
+      const img=new Image();
+      img.onload=()=>res(img);
+      img.onerror=rej;
+      img.src=URL.createObjectURL(file);
+    });
+  }
+  const w=bmp.width||bmp.naturalWidth, h=bmp.height||bmp.naturalHeight;
+  if(!w||!h) throw new Error("image illisible");
+  const scale=Math.min(1,size/Math.max(w,h));
+  const cw=Math.max(1,Math.round(w*scale)), ch=Math.max(1,Math.round(h*scale));
+  const cv=document.createElement("canvas");
+  cv.width=cw; cv.height=ch;
+  const ctx=cv.getContext("2d",{willReadFrequently:true});
+  ctx.drawImage(bmp,0,0,cw,ch);
+  if(bmp.close) bmp.close();
+  return ctx.getImageData(0,0,cw,ch);
+}
+
+async function startAnalysis(files){
+  if(analyzing) return;
+  files = files.filter(f=>f.type.startsWith("image/")||/\.(jpe?g|png|gif|webp|avif|heic|bmp)$/i.test(f.name));
+  if(!files.length) return;
+  analyzing=true;
+  results.forEach(r=>URL.revokeObjectURL(r.url));
+  results.length=0;
+  $("filters").style.display="none";
+  $("grid").innerHTML="";
+  $("stats").style.display="none";
+  $("dl").style.display="none";
+  $("progress").style.display="block";
+  $("pickBtn").disabled=true; $("pickDirBtn").disabled=true;
+
+  let done=0, skipped=0;
+  const update=()=>{
+    $("fill").style.width=Math.round(done/files.length*100)+"%";
+    $("progressTxt").textContent="Analyse… "+done+"/"+files.length+(skipped?" ("+skipped+" illisible"+(skipped>1?"s":"")+")":"");
+  };
+  update();
+
+  const CONC=4;
+  let idx=0;
+  async function worker(){
+    while(idx<files.length){
+      const f=files[idx++];
+      try{
+        const data=await decodeToCanvas(f,96);
+        const {color,sortKey}=classifyImage(data);
+        results.push({name:f.name, file:f, color, sortKey, url:URL.createObjectURL(f)});
+      }catch(e){ skipped++; }
+      done++; update();
+      await new Promise(r=>setTimeout(r,0));
+    }
+  }
+  await Promise.all(Array.from({length:CONC},worker));
+
+  analyzing=false;
+  $("progress").style.display="none";
+  $("pickBtn").disabled=false; $("pickDirBtn").disabled=false;
+  $("pickBtn").textContent="Recommencer avec d'autres photos";
+  fileInput.value=""; dirInput.value="";
+  renderAll(skipped);
+}
+
+/* ---------- Affichage ---------- */
+let activeFilter="toutes";
+
+function renderAll(skipped){
+  const counts={}; ORDER.forEach(c=>counts[c]=0);
+  results.forEach(r=>counts[r.color]++);
+
+  const f=$("filters");
+  f.innerHTML="";
+  f.style.display="flex";
+  const mkChip=(id,label,n,sw)=>{
+    const b=document.createElement("button");
+    b.className="chip"+(activeFilter===id?" active":"");
+    if(sw){const s=document.createElement("span");s.className="sw";s.style.background=sw;b.appendChild(s);}
+    b.appendChild(document.createTextNode(label));
+    const nb=document.createElement("span");nb.className="n";nb.textContent=" "+n;b.appendChild(nb);
+    b.addEventListener("click",()=>{activeFilter=id;renderAll();});
+    f.appendChild(b);
+  };
+  mkChip("toutes","Toutes",results.length,null);
+  ORDER.forEach(c=>{ if(counts[c]>0) mkChip(c,c,counts[c],SWATCH[c]); });
+
+  const st=$("stats");
+  st.style.display="block";
+  st.textContent = results.length+" photo"+(results.length>1?"s":"")+" triée"+(results.length>1?"s":"")
+    +(skipped? " · "+skipped+" fichier"+(skipped>1?"s":"")+" illisible"+(skipped>1?"s":""):"");
+
+  const grid=$("grid");
+  grid.innerHTML="";
+  const groups = activeFilter==="toutes" ? ORDER : [activeFilter];
+  for(const c of groups){
+    const items=results.filter(r=>r.color===c).sort((a,b)=>a.sortKey-b.sortKey);
+    if(!items.length) continue;
+    const g=document.createElement("div"); g.className="group";
+    const h=document.createElement("h2");
+    const s=document.createElement("span"); s.className="sw"; s.style.background=SWATCH[c]; h.appendChild(s);
+    h.appendChild(document.createTextNode(c));
+    const cn=document.createElement("span"); cn.className="c"; cn.textContent=items.length; h.appendChild(cn);
+    g.appendChild(h);
+    const t=document.createElement("div"); t.className="thumbs";
+    for(const r of items){
+      const img=document.createElement("img");
+      img.src=r.url; img.alt=r.name; img.loading="lazy";
+      t.appendChild(img);
+    }
+    g.appendChild(t);
+    grid.appendChild(g);
+  }
+  $("dl").style.display="block";
+}
+
+/* ---------- Exports ---------- */
+function csvText(){
+  let out="\uFEFFfichier;couleur\r\n";
+  const sorted=[...results].sort((a,b)=>ORDER.indexOf(a.color)-ORDER.indexOf(b.color)||a.sortKey-b.sortKey);
+  for(const r of sorted) out+=r.name.replace(/;/g,",")+";"+r.color+"\r\n";
+  return out;
+}
+function downloadBlob(blob,name){
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob); a.download=name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+}
+$("csvBtn").addEventListener("click",()=>{
+  downloadBlob(new Blob([csvText()],{type:"text/csv;charset=utf-8"}),"tri-couleurs.csv");
+});
+
+/* ZIP (sans compression : les photos sont déjà compressées) */
+const CRC_T=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c;}return t;})();
+function crc32(u8){let c=0xFFFFFFFF;for(let i=0;i<u8.length;i++)c=CRC_T[(c^u8[i])&0xFF]^(c>>>8);return (c^0xFFFFFFFF)>>>0;}
+
+$("zipBtn").addEventListener("click",async ()=>{
+  const btn=$("zipBtn");
+  btn.disabled=true; btn.textContent="Préparation du ZIP…";
+  try{
+    const enc=new TextEncoder();
+    const parts=[], central=[];
+    let offset=0;
+    const sorted=[...results].sort((a,b)=>ORDER.indexOf(a.color)-ORDER.indexOf(b.color)||a.sortKey-b.sortKey);
+    const used=new Set();
+    const entries=[];
+    for(const r of sorted){
+      let nm=r.name.replace(/[\\/:*?"<>|]/g,"_");
+      let path=r.color+"/"+nm, i=1;
+      while(used.has(path)){ path=r.color+"/"+(i++)+"_"+nm; }
+      used.add(path);
+      entries.push({path, data:new Uint8Array(await r.file.arrayBuffer())});
+    }
+    entries.push({path:"tri-couleurs.csv", data:enc.encode(csvText())});
+
+    const u16=v=>new Uint8Array([v&255,(v>>8)&255]);
+    const u32=v=>new Uint8Array([v&255,(v>>8)&255,(v>>16)&255,(v>>24)&255]);
+    for(const e of entries){
+      const nm=enc.encode(e.path);
+      const crc=crc32(e.data);
+      const localOff=offset;
+      const head=[
+        u32(0x04034b50),u16(20),u16(0x0800),u16(0),u16(0),u16(0),
+        u32(crc),u32(e.data.length),u32(e.data.length),u16(nm.length),u16(0)
+      ];
+      for(const h of head){parts.push(h);offset+=h.length;}
+      parts.push(nm); offset+=nm.length;
+      parts.push(e.data); offset+=e.data.length;
+      central.push({nm, crc, size:e.data.length, localOff});
+    }
+    const cdStart=offset;
+    for(const c of central){
+      const rec=[
+        u32(0x02014b50),u16(20),u16(20),u16(0x0800),u16(0),u16(0),u16(0),
+        u32(c.crc),u32(c.size),u32(c.size),
+        u16(c.nm.length),u16(0),u16(0),u16(0),u16(0),u32(0),u32(c.localOff)
+      ];
+      for(const h of rec){parts.push(h);offset+=h.length;}
+      parts.push(c.nm); offset+=c.nm.length;
+    }
+    const cdSize=offset-cdStart;
+    const end=[u32(0x06054b50),u16(0),u16(0),u16(central.length),u16(central.length),u32(cdSize),u32(cdStart),u16(0)];
+    for(const h of end){parts.push(h);offset+=h.length;}
+    downloadBlob(new Blob(parts,{type:"application/zip"}),"photos-par-couleur.zip");
+  }catch(e){
+    alert("Le ZIP n'a pas pu être créé sur cet appareil. Essaie avec moins de photos, ou télécharge la liste CSV.");
+  }
+  btn.disabled=false; btn.textContent="Télécharger le ZIP par couleur";
+});
+
+/* ---------- PWA ---------- */
+if("serviceWorker" in navigator){
+  navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+</script>
+</body>
+</html>
